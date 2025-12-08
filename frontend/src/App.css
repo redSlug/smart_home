@@ -22,7 +22,6 @@ body {
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen',
     'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue',
     sans-serif;
-  background: linear-gradient(135deg, var(--deep-space-blue) 0%, var(--flag-red) 50%, var(--vivid-tangerine) 100%);
   min-height: 100vh;
   color: var(--vanilla-custard);
 }
@@ -31,6 +30,13 @@ body {
   display: flex;
   justify-content: center;
   min-height: 100vh;
+  background: linear-gradient(
+    135deg,
+    hsl(200, 100%, calc(9% + var(--brightness, 0) * 30%)) 0%,
+    hsl(356, 69%, calc(25% + var(--brightness, 0) * 25%)) 50%,
+    hsl(calc(30 + var(--brightness, 0) * 15), calc(40% + var(--brightness, 0) * 60%), calc(15% + var(--brightness, 0) * 48%)) 100%
+  );
+  transition: background 0.5s ease;
 }
 
 .app {

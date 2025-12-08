@@ -22,7 +22,10 @@ async def discover_devices_async():
         for dev in devices.values():
             await dev.update()
             device_name = sanitize_device_name(dev.alias)
-            device_map[device_name] = dev.host
+            device_map[device_name] = {
+                "ip": dev.host,
+                "is_on": dev.is_on
+            }
 
         return device_map
     except Exception as e:
@@ -60,7 +63,9 @@ def toggle_device_endpoint(device_name):
     if device_name not in DEVICES:
         return jsonify({"success": False, "error": f"Device '{device_name}' not found"}), 404
 
-    result = toggle_device(DEVICES[device_name])
+    result = toggle_device(DEVICES[device_name]["ip"])
+    if result["success"]:
+        DEVICES[device_name]["is_on"] = (result["state"] == "on")
     return jsonify(result)
 
 

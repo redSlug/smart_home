@@ -1,11 +1,11 @@
 import './Device.css'
 
-function Device({ name, isToggling, onToggle }) {
+function Device({ name, isOn, isToggling, onToggle }) {
   return (
       <button
         onClick={() => onToggle(name)}
         disabled={isToggling}
-        className="toggle-btn"
+        className={`toggle-btn ${isOn ? 'on' : 'off'}`}
       >
         {name.replace(/_/g, ' ')}
       </button>

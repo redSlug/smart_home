@@ -30,7 +30,13 @@ function App() {
       const result = await response.json()
 
       if (result.success) {
-        console.log(`${deviceName} toggled to ${result.state}`)
+        setDevices(prev => ({
+          ...prev,
+          [deviceName]: {
+            ...prev[deviceName],
+            is_on: result.state === 'on'
+          }
+        }))
       } else {
         console.error(`Error toggling ${deviceName}:`, result.error)
       }
@@ -54,6 +60,14 @@ function App() {
     }
   }
 
+  const lightsOnCount = Object.values(devices).filter(d => d.is_on).length
+  const totalLights = Object.keys(devices).length
+  const brightnessLevel = totalLights > 0 ? lightsOnCount / totalLights : 0
+
+  useEffect(() => {
+    document.documentElement.style.setProperty('--brightness', brightnessLevel)
+  }, [brightnessLevel])
+
   if (loading) {
     return (
       <div className="app">
@@ -65,13 +79,14 @@ function App() {
   return (
       <div className="app">
         {Object.keys(devices).length === 0 ? (
-            <p>No devices found. Make sure your Kasa devices are on the network.</p>
+            <p>No devices found. Make sure your devices are on the network.</p>
         ) : (
             <div className="devices-grid">
-              {Object.entries(devices).map(([name]) => (
+              {Object.entries(devices).map(([name, device]) => (
                   <Device
                       key={name}
                       name={name}
+                      isOn={device.is_on}
                       isToggling={toggling[name]}
                       onToggle={toggleDevice}
                   />
