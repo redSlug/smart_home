@@ -41,3 +41,49 @@ Edit port settings in `config.py` and `frontend/config.js`
 - `GET /devices` - list devices
 - `POST /refresh` - rediscover devices
 - `POST /toggle/<device_name>` - toggle device
+
+## Deploying to Raspberry pi
+
+**Prerequisites:**
+- Smart devices on same network as Pi
+
+**Steps:**
+1. Clone/copy code to Pi and navigate to directory
+
+2. Install Python dependencies on Pi:
+```bash
+pip install flask python-kasa
+```
+
+3. Build frontend on your dev machine (not Pi because it's not powerful enough):
+```bash
+cd frontend
+npm install
+npm run build
+cd ..
+```
+
+4. Copy built static folder to Pi:
+```bash
+# Replace ~/smart_home with your actual path on Pi
+rsync -avz static/ pi@yogapi.local:~/smart_home/static/
+# Or use scp:
+# scp -r static pi@yogapi.local:~/smart_home/
+```
+
+5. Run on Pi:
+```bash
+python server.py
+```
+
+**Access from other devices:**
+- `http://HOSTNAME.local:5001` (e.g., `http://yogapi.local:5001`)
+- Or use IP: `http://192.168.x.x:5001`
+
+### Troubleshooting
+
+If you get cryptography build errors:
+```bash
+sudo apt install build-essential libssl-dev libffi-dev python3-dev -y
+```
+
