@@ -1,0 +1,31 @@
+.toggle-btn {
+  width: 300px;
+  max-width: 90vw;
+  background: linear-gradient(135deg, var(--sunflower-gold) 0%, var(--vivid-tangerine) 100%);
+  border: none;
+  color: var(--deep-space-blue);
+  padding: 1.25rem 2rem;
+  border-radius: 12px;
+  cursor: pointer;
+  font-size: 1.1rem;
+  font-weight: 700;
+  transition: all 0.3s ease;
+  box-shadow: 0 4px 15px rgba(252, 191, 73, 0.4);
+  text-transform: capitalize;
+  letter-spacing: 1px;
+}
+
+.toggle-btn:hover:not(:disabled) {
+  transform: scale(1.05);
+  box-shadow: 0 6px 20px rgba(247, 127, 0, 0.6);
+  background: linear-gradient(135deg, var(--vivid-tangerine) 0%, var(--flag-red) 100%);
+}
+
+.toggle-btn:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+.toggle-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
