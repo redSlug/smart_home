@@ -6,11 +6,13 @@ App for controlling smart devices. Flask backend + React frontend.
 
 ```bash
 # Install dependencies
-pip install flask python-kasa
+uv venv --python 3.15
+source .venv/bin/activate
+uv pip install flask dotenv python-kasa==0.10.2
 cd frontend && npm install && cd ..
 
 # Build frontend
-./build.sh
+./build_frontend.sh
 
 # Run server
 python server.py
@@ -86,4 +88,8 @@ If you get cryptography build errors:
 ```bash
 sudo apt install build-essential libssl-dev libffi-dev python3-dev -y
 ```
+
+## Troubleshooting
+* "Device response did not match our challenge" means it may be necessary to enable "Third-Party 
+  Compatibility" in the app
 

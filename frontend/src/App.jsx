@@ -60,8 +60,9 @@ function App() {
     }
   }
 
-  const lightsOnCount = Object.values(devices).filter(d => d.is_on).length
-  const totalLights = Object.keys(devices).length
+  const visibleDevicesList = Object.values(devices).filter(d => !d.has_children)
+  const lightsOnCount = visibleDevicesList.filter(d => d.is_on).length
+  const totalLights = visibleDevicesList.length
   const brightnessLevel = totalLights > 0 ? lightsOnCount / totalLights : 0
 
   useEffect(() => {
@@ -76,13 +77,15 @@ function App() {
     )
   }
 
+  const visibleDevices = Object.entries(devices).filter(([name, device]) => !device.has_children)
+
   return (
       <div className="app">
-        {Object.keys(devices).length === 0 ? (
+        {visibleDevices.length === 0 ? (
             <p>No devices found. Make sure your devices are on the network.</p>
         ) : (
             <div className="devices-grid">
-              {Object.entries(devices).map(([name, device]) => (
+              {visibleDevices.map(([name, device]) => (
                   <Device
                       key={name}
                       name={name}
