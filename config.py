@@ -4,9 +4,9 @@ from dotenv import load_dotenv
 load_dotenv()
 
 # Flask server configuration
-FLASK_HOST = '0.0.0.0'
+FLASK_DEBUG = os.getenv('FLASK_DEBUG') == '1'  # off unless you ask for it
+FLASK_HOST = '127.0.0.1' if FLASK_DEBUG else '0.0.0.0'  # debug mode is never reachable from the network
 FLASK_PORT = 5001
-FLASK_DEBUG = True
 
 # Kasa credentials (optional - for newer devices that require auth)
 KASA_USERNAME = os.getenv("KASA_USERNAME")

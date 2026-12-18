@@ -24,7 +24,13 @@ async def discover_devices_async():
         device_map = {}
 
         for dev in devices.values():
-            await dev.update()
+            # One device that fails to answer must not hide all the others.
+            try:
+                await dev.update()
+            except Exception as e:
+                print(f"Skipping {dev.host}: {e}")
+                await dev.disconnect()
+                continue
             device_name = sanitize_device_name(dev.alias)
             device_map[device_name] = {
                 "ip": dev.host,
@@ -44,19 +50,31 @@ async def discover_devices_async():
                         "plug_index": idx
                     }
 
+            await dev.disconnect()
+
         return device_map
     except Exception as e:
         print(f"Error discovering devices: {e}")
         return {}
 
 
-def discover_devices():
-    return asyncio.run(discover_devices_async())
+def discover_devices(attempts=3):
+    # The first lookup after start-up sometimes fails or comes back empty, so try again.
+    devices = {}
+    for _ in range(attempts):
+        devices = asyncio.run(discover_devices_async())
+        if devices:
+            break
+    return devices
 
 
 async def toggle_device_async(ip_address):
     try:
-        dev = await Discover.discover_single(ip_address)
+        credentials = None
+        if KASA_USERNAME and KASA_PASSWORD:
+            credentials = Credentials(KASA_USERNAME, KASA_PASSWORD)
+
+        dev = await Discover.discover_single(ip_address, credentials=credentials)
         await dev.update()
 
         if dev.is_on:
@@ -144,6 +162,10 @@ def toggle_plug_endpoint(device_name, plug_index):
 
 @app.route('/devices', methods=['GET'])
 def list_devices():
+    global DEVICES
+    if not DEVICES:
+        # Nothing found at start-up (or since): look again instead of staying empty.
+        DEVICES = discover_devices()
     return jsonify(DEVICES)
 
 
