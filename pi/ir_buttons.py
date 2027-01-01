@@ -4,7 +4,7 @@
 Run pi/ir_setup.sh first. Then: python3 pi/ir_buttons.py
 Button meanings are built in, from community reverse engineering of LG's
 protocol (IRremoteESP8266, Arduino-IRremote, ESPHome). Signals that fail the
-checksum are ignored. Ctrl+C quits.
+checksum are printed as ignored. Ctrl+C quits.
 """
 import glob
 import os
@@ -100,9 +100,11 @@ def main():
     print("Listening. Press a button.", flush=True)
     last = None
     while True:
-        code = decode(read_signal(device))
-        if code is None:
-            continue  # noise, or not an LG signal
+        signal = read_signal(device)
+        code = decode(signal)
+        if code is None:  # show it for debugging, but never act on it
+            print(f"ignored ({len(signal)} values): {signal}", flush=True)
+            continue
         name, last = describe(code, last)
         print(f"{name} | {code:07X}", flush=True)
 
