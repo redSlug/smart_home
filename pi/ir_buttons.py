@@ -3,6 +3,7 @@
 
 Run pi/ir_setup.sh first. Then: python3 pi/ir_buttons.py
 Learned buttons are saved in buttons.json. Ctrl+C quits.
+Use --listen to skip learning, as the boot service does.
 """
 import glob
 import json
@@ -105,7 +106,10 @@ def main():
         with open(SAVE_FILE) as f:
             buttons = json.load(f)
 
-    while name := input("Name a button to learn (or just Enter to listen): ").strip():
+    learning = "--listen" not in sys.argv
+    while learning and (
+        name := input("Name a button to learn (or just Enter to listen): ").strip()
+    ):
         print(f"Press {name} once.")
         buttons[name] = read_signal(device)
         with open(SAVE_FILE, "w") as f:
