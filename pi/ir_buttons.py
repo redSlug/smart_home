@@ -71,6 +71,33 @@ def decode(signal):
     return text
 
 
+def guess(signal, last):
+    """Name a press from what changed since the last settings message.
+
+    Returns (name or None, settings to remember for next time).
+    """
+    text = decode(signal)
+    if not text:
+        return None, last
+    code = int(text.split()[1].rstrip(":"), 16)
+    mode, temp, fan = (code >> 12) & 0xF, (code >> 8) & 0xF, (code >> 4) & 0xF
+    if code == 0x88C0051:
+        return "power off", last
+    if (code >> 16) & 0xF or mode > 0xC and mode != 0xE:
+        return None, last  # some other kind of command
+    if mode < 0x8:
+        return "power on", (mode + 8, temp, fan)
+    now = (mode, temp, fan)
+    name = None
+    if last and mode != last[0]:
+        name = "energy saver or mode" if 0xE in (mode, last[0]) else "mode"
+    elif last and temp != last[1]:
+        name = "temp up" if temp > last[1] else "temp down"
+    elif last and fan != last[2]:
+        name = "fan speed"
+    return name, now
+
+
 def main():
     device = find_receiver()
     buttons = {}
@@ -86,10 +113,12 @@ def main():
         print("Saved.")
 
     print("Listening. Press a button.")
+    last = None
     while True:
         signal = read_signal(device)
         found = [n for n, saved in buttons.items() if matches(signal, saved)]
-        name = found[0] if found else "unknown button"
+        changed, last = guess(signal, last)
+        name = changed or (found[0] if found else "unknown button")
         print(name, decode(signal) or "(could not decode)", sep=" | ", flush=True)
 
 
