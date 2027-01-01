@@ -14,7 +14,7 @@ Description=IR remote button listener
 User=$(id -un)
 SupplementaryGroups=video
 WorkingDirectory=$REPO
-ExecStart=/usr/bin/python3 -u $REPO/pi/ir_buttons.py --listen
+ExecStart=/usr/bin/python3 -u $REPO/pi/ir_buttons.py
 Restart=on-failure
 RestartSec=5
 

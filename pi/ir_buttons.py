@@ -1,19 +1,17 @@
 #!/usr/bin/env python3
-"""Teach the Pi your remote's buttons, then print which one you press.
+"""Print which button was pressed on an LG AC remote.
 
 Run pi/ir_setup.sh first. Then: python3 pi/ir_buttons.py
-Learned buttons are saved in buttons.json. Ctrl+C quits.
-Use --listen to skip learning, as the boot service does.
+Button meanings are built in, from community reverse engineering of LG's
+protocol (IRremoteESP8266, Arduino-IRremote, ESPHome). Signals that fail the
+checksum are ignored. Ctrl+C quits.
 """
 import glob
-import json
 import os
 import re
 import subprocess
 import sys
 import tempfile
-
-SAVE_FILE = "buttons.json"
 
 
 def find_receiver():
@@ -46,84 +44,67 @@ def read_signal(device):
                 return signal
 
 
-def matches(a, b):
-    """Timings jitter between presses, so allow some slack."""
-    return len(a) == len(b) and all(
-        abs(x - y) <= max(250, 0.3 * y) for x, y in zip(a, b)
-    )
-
-
 MODES = {0x8: "cool", 0x9: "dry", 0xA: "fan", 0xB: "auto", 0xC: "heat"}
 FANS = {0x0: "1", 0x9: "2", 0x2: "3", 0xA: "4", 0x4: "5", 0x5: "auto"}
 
 
+# Third hex digit from the left, e.g. the A in 88A003C
+TIMERS = {0x8: "timer on", 0x9: "timer off", 0xA: "sleep"}
+
+
 def decode(signal):
-    """Describe an LG AC signal (header, 28 bits, final pulse), or return None."""
+    """Return the 28-bit LG code, or None if it isn't a valid one."""
     if len(signal) != 59 or not (2500 < signal[0] < 4000 and signal[1] > 8000):
         return None
     code = int("".join("1" if s > 1000 else "0" for s in signal[3::2]), 2)
-    n = [(code >> shift) & 0xF for shift in range(24, -4, -4)]
-    if code >> 20 != 0x88 or sum(n[:6]) & 0xF != n[6]:
+    checksum = sum((code >> shift) & 0xF for shift in (4, 8, 12, 16)) + 16
+    if code >> 20 != 0x88 or checksum & 0xF != code & 0xF:
         return None
-    text = f"code {code:07X}"
-    if n[3] >= 0x8:  # a settings message sent while the AC is on
-        mode = MODES.get(n[3], f"unknown ({n[3]:X})")
-        text += f": mode {mode}, {n[4] + 15}C, fan {FANS.get(n[5], 'unknown')}"
-    return text
+    return code
 
 
-def guess(signal, last):
-    """Name a press from what changed since the last settings message.
-
-    Returns (name or None, settings to remember for next time).
-    """
-    text = decode(signal)
-    if not text:
-        return None, last
-    code = int(text.split()[1].rstrip(":"), 16)
-    mode, temp, fan = (code >> 12) & 0xF, (code >> 8) & 0xF, (code >> 4) & 0xF
+def describe(code, last):
+    """Name a press. Returns (name, settings to remember for next time)."""
     if code == 0x88C0051:
         return "power off", last
-    if (code >> 16) & 0xF or mode > 0xC and mode != 0xE:
-        return None, last  # some other kind of command
-    if mode < 0x8:
-        return "power on", (mode + 8, temp, fan)
-    now = (mode, temp, fan)
-    name = None
-    if last and mode != last[0]:
+    kind = (code >> 16) & 0xF
+    if kind == 0xB:
+        return "clear", last
+    if kind in TIMERS:
+        return f"{TIMERS[kind]}, {(code >> 4) & 0xFFF} minutes", last
+    # 4 showed up on this remote's temp down, meaning unknown
+    if kind not in (0x0, 0x4):
+        return "unknown command", last
+
+    mode, temp, fan = (code >> 12) & 0xF, ((code >> 8) & 0xF) + 15, (code >> 4) & 0xF
+    powered_on = mode < 0x8
+    mode |= 0x8
+    if powered_on:
+        name = "power on"
+    elif last is None:
+        name = "settings"
+    elif mode != last[0]:
         name = "energy saver or mode" if 0xE in (mode, last[0]) else "mode"
-    elif last and temp != last[1]:
+    elif temp != last[1]:
         name = "temp up" if temp > last[1] else "temp down"
-    elif last and fan != last[2]:
+    elif fan != last[2]:
         name = "fan speed"
-    return name, now
+    else:
+        name = "same settings"
+    detail = f"{MODES.get(mode, f'mode {mode:X}')}, {temp}C, fan {FANS.get(fan, '?')}"
+    return f"{name} ({detail})", (mode, temp, fan)
 
 
 def main():
     device = find_receiver()
-    buttons = {}
-    if os.path.exists(SAVE_FILE):
-        with open(SAVE_FILE) as f:
-            buttons = json.load(f)
-
-    learning = "--listen" not in sys.argv
-    while learning and (
-        name := input("Name a button to learn (or just Enter to listen): ").strip()
-    ):
-        print(f"Press {name} once.")
-        buttons[name] = read_signal(device)
-        with open(SAVE_FILE, "w") as f:
-            json.dump(buttons, f)
-        print("Saved.")
-
-    print("Listening. Press a button.")
+    print("Listening. Press a button.", flush=True)
     last = None
     while True:
-        signal = read_signal(device)
-        found = [n for n, saved in buttons.items() if matches(signal, saved)]
-        changed, last = guess(signal, last)
-        name = changed or (found[0] if found else "unknown button")
-        print(name, decode(signal) or "(could not decode)", sep=" | ", flush=True)
+        code = decode(read_signal(device))
+        if code is None:
+            continue  # noise, or not an LG signal
+        name, last = describe(code, last)
+        print(f"{name} | {code:07X}", flush=True)
 
 
 if __name__ == "__main__":
