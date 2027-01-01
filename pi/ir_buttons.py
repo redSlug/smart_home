@@ -52,6 +52,25 @@ def matches(a, b):
     )
 
 
+MODES = {0x8: "cool", 0x9: "dry", 0xA: "fan", 0xB: "auto", 0xC: "heat"}
+FANS = {0x0: "1", 0x9: "2", 0x2: "3", 0xA: "4", 0x4: "5", 0x5: "auto"}
+
+
+def decode(signal):
+    """Describe an LG AC signal (header, 28 bits, final pulse), or return None."""
+    if len(signal) != 59 or not (2500 < signal[0] < 4000 and signal[1] > 8000):
+        return None
+    code = int("".join("1" if s > 1000 else "0" for s in signal[3::2]), 2)
+    n = [(code >> shift) & 0xF for shift in range(24, -4, -4)]
+    if code >> 20 != 0x88 or sum(n[:6]) & 0xF != n[6]:
+        return None
+    text = f"code {code:07X}"
+    if n[3] >= 0x8:  # a settings message sent while the AC is on
+        mode = MODES.get(n[3], f"unknown ({n[3]:X})")
+        text += f": mode {mode}, {n[4] + 15}C, fan {FANS.get(n[5], 'unknown')}"
+    return text
+
+
 def main():
     device = find_receiver()
     buttons = {}
@@ -70,7 +89,8 @@ def main():
     while True:
         signal = read_signal(device)
         found = [n for n, saved in buttons.items() if matches(signal, saved)]
-        print(found[0] if found else "unknown button", flush=True)
+        name = found[0] if found else "unknown button"
+        print(name, decode(signal) or "(could not decode)", sep=" | ", flush=True)
 
 
 if __name__ == "__main__":
